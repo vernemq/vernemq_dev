@@ -80,7 +80,8 @@ reauthorize_subscriptions(Username, SubscriberId, _Opts) ->
     case Subs0 == Subs1 of
         true -> ok;
         false ->
-            vmq_subscriber_db:store(SubscriberId, Subs1)
+            ok = vmq_subscriber_db:store(SubscriberId, Subs1),
+            ok = vmq_reg:sync_reg_view_update(SubscriberId, Subs0, Subs1)
     end,
     vmq_subscriber:get_changes(Subs0, Subs1).
 

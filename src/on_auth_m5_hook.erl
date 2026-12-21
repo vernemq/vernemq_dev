@@ -1,41 +1,33 @@
 %% @hidden
 -module(on_auth_m5_hook).
--include("vernemq_dev_int.hrl").
 
-%% called as an all_till_ok hook
--callback on_auth_m5(UserName :: username(),
-                     SubscriberId :: subscriber_id(),
-                     Properties :: auth_properties()) ->
-    {ok, auth_modifiers()} |
-    {error, err_values()} |
-    {error, any()} | %% does not send a reply to the client!
+%% Initial MQTT 5 enhanced-authentication hook.
+%%
+%% This is called as an all_till_ok hook during first-round plugin selection.
+%% A plugin may return next only during that selection. After a plugin returns
+%% continue_authentication, subsequent rounds are routed only to that plugin
+%% and returning next is invalid.
+%%
+%% Result fields are stage-dependent:
+%%
+%% * Continue Authentication may include authentication_data, reason_string,
+%%   user_properties, and opaque plugin_state. It must not include principal or
+%%   registration.
+%% * Initial Success may include authentication_data, reason_string,
+%%   user_properties, principal, and registration. It must not include
+%%   plugin_state.
+%%
+%% principal establishes the authenticated identity. registration contains
+%% connection, subscriber, session, and queue modifiers as defined by
+%% enhanced_auth_m5:registration_modifiers(). If both principal.username and
+%% registration.username are present, principal.username takes precedence.
+%% Registration modifiers must be nested under registration; arbitrary legacy
+%% auth_on_register_m5 modifiers are not accepted at the result's top level.
+%% A successful initial enhanced-authentication result bypasses
+%% auth_on_register_m5.
+%%
+%% Authentication Method is owned by VerneMQ. Plugins must not return it.
+-callback on_auth_m5(Context :: enhanced_auth_m5:initial_context()) ->
+    {ok, enhanced_auth_m5:initial_auth_result()} |
+    {error, enhanced_auth_m5:auth_error()} |
     next.
-
--type auth_properties() ::
-        #{
-          p_authentication_method := utf8string(),
-          p_authentication_data := binary()
-         }.
-
--type auth_modifiers() ::
-        #{
-          %% Indicate towards the client if the authentication was
-          %% successful or should be continued.
-          reason_code => ?SUCCESS | ?CONTINUE_AUTHENTICATION,
-
-          properties :=
-                #{
-                  %% Specify the authentication method to send to the client.
-                  p_authentication_method := binary(),
-
-                  %% Specify the authentication data to send to the client.
-                  p_authentication_data := binary()
-                 }
-         }.
-
--type err_values() ::
-        #{
-           reason_code => reason_code_name()
-         }.
-
--export_type([auth_properties/0, auth_modifiers/0, err_values/0]).
